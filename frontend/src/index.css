@@ -1,0 +1,231 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html, body, #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-background-primary text-dark-primary font-sans antialiased;
+    font-feature-settings: 'cv11', 'ss01', 'ss03';
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    /* Pipeup-style soft background */
+    background:
+      radial-gradient(ellipse 80% 50% at 50% 0%, rgba(132, 204, 22, 0.08), transparent 70%),
+      radial-gradient(ellipse 60% 40% at 100% 100%, rgba(132, 204, 22, 0.05), transparent 60%),
+      #FAFAF9;
+  }
+
+  /* Pipeup-style focus ring — stronger for accessibility */
+  *:focus-visible {
+    @apply outline-none ring-2 ring-accent-lime ring-offset-2 ring-offset-background-primary;
+  }
+
+  /* Visible focus for keyboard users on cards and links */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    @apply outline-none ring-2 ring-accent-lime ring-offset-2 ring-offset-background-primary;
+  }
+
+  /* Respect reduced motion preference */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Skip-link helper for keyboard users */
+  .skip-link {
+    @apply sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100]
+           focus:px-4 focus:py-2 focus:rounded-pipeup focus:bg-accent-lime focus:text-dark-primary
+           focus:font-bold focus:shadow-pipeup-lg;
+  }
+
+  /* Pipeup-style scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-muted-light rounded-full;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-muted-medium;
+  }
+
+  /* Firefox scrollbar */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(168 162 158) transparent;
+  }
+
+  /* Sprint 15 — stable selection colour so text-highlighted copy
+     looks intentional, not browser-default. */
+  ::selection {
+    @apply bg-accent-lime/30 text-dark-primary;
+  }
+}
+
+@layer components {
+  /* Pipeup typography */
+  .text-display {
+    @apply text-6xl sm:text-7xl lg:text-8xl font-bold font-sans tracking-tight leading-[1.05] text-dark-primary;
+  }
+  .text-display-sm {
+    @apply text-4xl sm:text-5xl lg:text-6xl font-bold font-sans tracking-tight leading-[1.1] text-dark-primary;
+  }
+
+  /* Italic serif for emphasis (Pipeup style) */
+  .text-italic-serif {
+    @apply font-serif italic font-bold text-accent-lime;
+  }
+
+  /* Section eyebrow — improved contrast */
+  .text-eyebrow {
+    @apply text-sm font-bold uppercase tracking-widest text-gray-700;
+  }
+
+  /* Pipeup card base */
+  .card-base {
+    @apply rounded-pipeup bg-background-card shadow-pipeup;
+  }
+
+  /* Card with hover effect */
+  .card-hover {
+    @apply transition-all duration-pipeup hover:shadow-pipeup-lg hover:-translate-y-0.5;
+  }
+
+  /* Glassmorphism card */
+  .card-glass {
+    @apply bg-background-card/80 backdrop-blur-md border border-border-light;
+  }
+
+  /* Pipeup input base */
+  .input-base {
+    @apply w-full rounded-pipeup border border-border-medium bg-background-secondary px-6 py-4 text-base font-semibold text-dark-primary
+           placeholder:text-muted-medium
+           transition-all duration-pipeup
+           focus:border-accent-lime focus:ring-2 focus:ring-accent-lime/20 focus:outline-none
+           disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* Surface for nested elements */
+  .surface-sunken {
+    @apply rounded-pipeup border border-border-medium bg-background-secondary;
+  }
+
+  /* Pipeup button base */
+  .btn-base {
+    @apply rounded-pipeup font-bold transition-all duration-pipeup focus:outline-none focus:ring-2 focus:ring-accent-lime/60 focus:ring-offset-2 focus:ring-offset-background-primary;
+  }
+
+  /* Primary button - Lime */
+  .btn-primary {
+    @apply btn-base bg-accent-lime text-dark-primary shadow-pipeup hover:bg-accent-limeHover hover:shadow-pipeup-lg hover:-translate-y-0.5 active:scale-95;
+  }
+
+  /* Secondary button - White */
+  .btn-secondary {
+    @apply btn-base bg-background-card border border-border-medium text-dark-primary hover:bg-background-secondary hover:border-accent-lime/60 hover:shadow-pipeup active:scale-95;
+  }
+
+  /* Ghost button */
+  .btn-ghost {
+    @apply btn-base text-gray-700 hover:text-dark-primary hover:bg-background-secondary active:scale-95;
+  }
+
+  /* Black button */
+  .btn-black {
+    @apply btn-base bg-dark-primary text-background-primary hover:bg-dark-secondary active:scale-95;
+  }
+
+  /* Pipeup badge base */
+  .badge-base {
+    @apply inline-flex items-center rounded-pipeup font-bold transition-all duration-pipeup;
+  }
+
+  /* Loading skeleton shimmer */
+  .skeleton {
+    @apply bg-background-secondary relative overflow-hidden rounded-pipeup;
+  }
+  .skeleton::after {
+    content: '';
+    @apply absolute inset-0 bg-gradient-to-r from-transparent via-background-card/50 to-transparent;
+    animation: shimmer 1.5s infinite;
+  }
+  /* Sprint 15 — honour reduced-motion preference for skeletons. */
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton::after {
+      animation: none;
+      opacity: 0.6;
+    }
+  }
+
+  /* Pipeup loader */
+  .loader {
+    @apply rounded-full animate-spin border-4 border-muted-light border-t-accent-lime;
+  }
+
+  /* Empty state container */
+  .empty-state {
+    @apply flex flex-col items-center justify-center gap-6 rounded-pipeup-lg border-2 border-dashed border-border-medium bg-background-secondary/50 px-8 py-20 text-center;
+  }
+
+  /* Error state container */
+  .error-state {
+    @apply flex flex-col items-center justify-center gap-4 rounded-pipeup border-2 border-semantic-danger/30 bg-semantic-danger/10 px-8 py-16 text-center;
+  }
+
+  /* Toast notification */
+  .toast {
+    @apply flex items-center gap-3 rounded-pipeup border border-border-medium bg-background-card shadow-pipeup-lg px-5 py-4;
+  }
+}
+
+@layer utilities {
+  /* Pipeup background patterns */
+  .bg-grid {
+    background-image:
+      linear-gradient(to right, rgba(0, 0, 0, 0.02) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.02) 1px, transparent 1px);
+    background-size: 64px 64px;
+  }
+
+  .bg-fade-radial {
+    background: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(132, 204, 22, 0.06), transparent 70%);
+  }
+
+  /* Premium animations */
+  @keyframes shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+
+  /* Text gradients */
+  .text-gradient-lime {
+    background: linear-gradient(135deg, #84CC16 0%, #65A30D 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}

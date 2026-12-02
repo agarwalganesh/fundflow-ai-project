@@ -1,0 +1,159 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+#
+# Spins up the FundFlow AI backend (FastAPI + uvicorn) as a single Render
+# web service with a persistent disk mounted at /data for SQLite and the
+# discovery cache.
+#
+# How Render picks this up:
+#   1. Render Dashboard → New → Blueprint → connect this GitHub repo.
+#   2. Render reads render.yaml, creates the service + 1 GB disk at /data.
+#   3. Build runs `pip install --no-cache-dir -r requirements.txt` from
+#      `rootDir: backend`. Render also picks up the Python version from
+#      `backend/runtime.txt` (python-3.12.7).
+#   4. Start runs `uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1`.
+#      $PORT is injected by Render automatically.
+#
+# Secrets (marked `sync: false`) are NOT committed here. Set them in the
+# Render dashboard BEFORE the first deploy — the app refuses to start
+# without JWT_SECRET when REQUIRE_USER_SCOPE=true (PROMPT 5 fix).
+#
+# ─────────────────────────────────────────────────────────────────────────
+# STATIC CONFIGURATION (committed values, identical for every deployment)
+# ─────────────────────────────────────────────────────────────────────────
+
+services:
+  - type: web
+    name: fundflow-backend
+    runtime: python
+    plan: starter
+    rootDir: backend
+    buildCommand: pip install --no-cache-dir -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+
+      # ── Runtime / environment ─────────────────────────────────────────
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+
+      # ── Per-user scoping — MUST be true in any real deployment ──
+      - key: REQUIRE_USER_SCOPE
+        value: "true"
+      # The dev header is NEVER honoured in production, regardless of
+      # the DEBUG flag. Render sets DEBUG=false, so the three-flag
+      # dev gate (REQUIRE_USER_SCOPE=false AND ALLOW_DEV_USER_HEADER=true
+      # AND DEBUG=true) can never be satisfied here.
+      - key: ALLOW_DEV_USER_HEADER
+        value: "false"
+
+      # ── Persistent data dir (matches mountPath on the disk below) ──
+      - key: FUNDFLOW_DATA_DIR
+        value: /data
+      - key: DATABASE_URL
+        value: sqlite:////data/fundflow.db
+
+      # ── CORS — STATIC PART ──────────────────────────────────────────
+      # Local development origins are baked in so engineers can run
+      # the same code locally against the same image. Production
+      # origins are supplied separately via the MANUAL CONFIGURATION
+      # block below (ADDITIONAL_ALLOWED_ORIGINS) so we never commit a
+      # domain we don't own.
+      #
+      # PROMPT 5: the previous placeholder value
+      #   "[\"https://example.com\"]"
+      # was removed. ALLOWED_ORIGINS now contains ONLY the dev
+      # localhost variants. A production deploy MUST populate
+      # ADDITIONAL_ALLOWED_ORIGINS via the Render dashboard, or the
+      # deployed backend will reject every real frontend origin.
+      - key: ALLOWED_ORIGINS
+        value: "[\"http://localhost:3000\",\"http://localhost:5173\",\"http://127.0.0.1:3000\",\"http://127.0.0.1:5173\"]"
+
+      # ── Discovery cache TTL (hours) ─────────────────────────────────
+      - key: DISCOVERY_CACHE_HOURS
+        value: "24"
+
+      # ── AI Gateway (Sprint 9): provider fallback chain ───────────
+      - key: LLM_PROVIDER_ORDER
+        value: groq,openrouter,cerebras
+      - key: LLM_PROVIDER_ENABLED
+        value: ""
+
+      # ── AI Gateway: default endpoints/models (non-secrets) ───────
+      # PROMPT 19: model IDs refreshed against current provider
+      # offerings, validated live against the configured API keys.
+      # The previous values (llama-3.3-70b-versatile, anthropic/claude-opus-5)
+      # were stale — production logs reported model-not-found errors.
+      - key: GROQ_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: OPENROUTER_BASE_URL
+        value: https://openrouter.ai/api/v1
+      - key: OPENROUTER_MODEL
+        value: google/gemini-2.5-flash
+      - key: CEREBRAS_BASE_URL
+        value: https://api.cerebras.ai/v1
+      - key: CEREBRAS_MODEL
+        value: qwen-3-32b
+      # PROMPT 19: bounded output-token budgets. The previous code
+      # sent up to 65,536 output tokens on every LLM call, which
+      # exceeded the OpenRouter account balance.
+      - key: LLM_MAX_TOKENS_COVER_LETTER
+        value: "2048"
+      - key: LLM_MAX_TOKENS_RESUME
+        value: "4096"
+
+      # ── Weekly Funding Agent (background scheduler in main.py) ────
+      - key: WEEKLY_AGENT_ENABLED
+        value: "true"
+      - key: WEEKLY_AGENT_INTERVAL_HOURS
+        value: "168"
+      - key: WEEKLY_AGENT_LOOKBACK_DAYS
+        value: "7"
+      - key: WEEKLY_AGENT_RUN_ONCE
+        value: "false"
+
+    disk:
+      name: fundflow-data
+      mountPath: /data
+      sizeGB: 1
+
+# ─────────────────────────────────────────────────────────────────────────
+# SECRET / MANUAL CONFIGURATION (set in the Render dashboard before the
+# first deploy; do NOT commit values here)
+# ─────────────────────────────────────────────────────────────────────────
+#
+# JWT_SECRET  REQUIRED when REQUIRE_USER_SCOPE=true (the production
+#             default). Must be a long random string. The application
+#             refuses to start without it.
+#
+#             In Render: Service → Environment → Add Environment Variable
+#             → Key: JWT_SECRET → Value: <generate with
+#             `python -c "import secrets; print(secrets.token_urlsafe(48))"`>
+#
+# ADDITIONAL_ALLOWED_ORIGINS  REQUIRED for production. Comma-separated
+#             list of fully-qualified origins the frontend may be served
+#             from. Empty by default → every production frontend is
+#             rejected by CORS.
+#
+#             Examples:
+#               ADDITIONAL_ALLOWED_ORIGINS=https://app.fundflow.ai
+#               ADDITIONAL_ALLOWED_ORIGINS=https://app.fundflow.ai,https://staging.fundflow.ai
+#
+#             Do NOT include localhost or wildcards. Do NOT include
+#             the protocol-less form. Do NOT use "*" — the application
+#             uses allow_credentials=True, which forbids wildcard
+#             origins.
+#
+# (At least one of the three LLM provider keys below is recommended.
+#  The app boots without any provider key and falls back to
+#  deterministic output, but LLM-powered features will be off.)
+#
+#   GROQ_API_KEY
+#   OPENROUTER_API_KEY
+#   CEREBRAS_API_KEY
